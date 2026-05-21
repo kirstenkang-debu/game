@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>은월 마법학교 — 별빛 수정의 행방</title>
+<style>
+  :root {
+    --bg-1: #0a0e27;
+    --bg-2: #1a1138;
+    --card: rgba(20, 18, 50, 0.85);
+    --text: #e8e6ff;
+    --muted: #9b9bc7;
+    --accent: #b794f6;
+    --gold: #fbbf24;
+    --green: #34d399;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --border: rgba(183, 148, 246, 0.25);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(139, 92, 246, 0.25), transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.2), transparent 50%),
+      linear-gradient(180deg, var(--bg-1), var(--bg-2));
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* 별 배경 */
+  .stars {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: white;
+    border-radius: 50%;
+    opacity: 0;
+    animation: twinkle 4s infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 0.8; }
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    background: linear-gradient(135deg, #c4b5fd, #fbbf24);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 4px;
+    letter-spacing: 0.1em;
+  }
+
+  /* 스탯바 */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    font-size: 13px;
+  }
+  .stat-block { display: flex; flex-direction: column; gap: 4px; }
+  .stat-label { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; }
+  .stat-value { font-weight: 600; font-size: 14px; }
+  .bar {
+    height: 6px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+  .bar-fill.hp { background: linear-gradient(90deg, #f87171, #fbbf24); }
+  .bar-fill.mp { background: linear-gradient(90deg, #60a5fa, #c4b5fd); }
+
+  /* 메인 씬 카드 */
+  .scene {
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 30px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+    animation: fadeIn 0.5s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .scene h2 {
+    margin: 0 0 16px;
+    font-size: 20px;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .scene p { margin: 0 0 14px; }
+  .scene p.narration {
+    color: var(--muted);
+    font-style: italic;
+    border-left: 2px solid var(--accent);
+    padding-left: 14px;
+  }
+  .scene p.dialogue strong { color: var(--gold); }
+
+  /* 선택지 */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .choice {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .choice:hover:not(:disabled) {
+    background: rgba(183, 148, 246, 0.15);
+    border-color: var(--accent);
+    transform: translateX(4px);
+  }
+  .choice:disabled { opacity: 0.4; cursor: not-allowed; }
+  .choice .hint {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 4px;
+  }
+
+  /* 입력창 */
+  input[type="text"] {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: inherit;
+    margin-bottom: 12px;
+  }
+  input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  /* 전투 UI */
+  .battle-status {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .combatant {
+    flex: 1;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .combatant.enemy { border-color: rgba(248, 113, 113, 0.4); }
+  .combatant-name { font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+  .combatant-hp { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+
+  /* 로그 */
+  .log {
+    max-height: 140px;
+    overflow-y: auto;
+    background: rgba(0,0,0,0.25);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .log-entry { margin-bottom: 4px; }
+  .log-entry.player { color: var(--blue); }
+  .log-entry.enemy { color: var(--red); }
+  .log-entry.system { color: var(--accent); }
+  .log-entry.heal { color: var(--green); }
+
+  /* 포션 조합 */
+  .potion-area {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin: 14px 0;
+    text-align: center;
+  }
+  .cauldron {
+    font-size: 48px;
+    margin: 8px 0;
+  }
+  .added-ingredients {
+    color: var(--gold);
+    font-size: 13px;
+    min-height: 18px;
+    margin: 8px 0;
+  }
+
+  /* 알림/토스트 */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 12px 22px;
+    border-radius: 10px;
+    z-index: 100;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 엔딩 */
+  .ending-score {
+    text-align: center;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--gold);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 20px 0;
+  }
+  .ending-score .big { font-size: 36px; color: var(--gold); font-weight: 700; }
+
+  @media (max-width: 600px) {
+    .wrap { padding: 20px 14px 60px; }
+    .scene { padding: 22px 20px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .battle-status { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="wrap">
+  <header>
+    <h1>✦ 은월(銀月) 마법학교 ✦</h1>
+    <div class="sub">— 별빛 수정의 행방 —</div>
+  </header>
+
+  <div class="stats" id="stats" style="display:none;">
+    <div class="stat-block">
+      <div class="stat-label">🧙 ${name}</div>
+      <div class="stat-value" id="stat-school">—</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label">❤️ HP</div>
+      <div class="stat-value" id="stat-hp">100 / 100</div>
+      <div class="bar"><div class="bar-fill hp" id="bar-hp" style="width:100%"></div></div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-label">💧 MP</div>
+      <div class="stat-value" id="stat-mp">50 / 50</div>
+      <div class="bar"><div class="bar-fill mp" id="bar-mp" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div id="scene" class="scene"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 별 배경 생성 =====
+(function () {
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.animationDelay = (Math.random() * 4) + 's';
+    s.style.animationDuration = (3 + Math.random() * 3) + 's';
+    starsEl.appendChild(s);
+  }
+})();
+
+// ===== 게임 상태 =====
+const game = {
+  player: {
+    name: '',
+    school: '',
+    schoolKey: '',
+    hp: 100, maxHp: 100,
+    mp: 50, maxMp: 50,
+    atk: 15,
+    spells: [],
+    inventory: [],
+    score: 0,
+    crystals: 0
+  },
+  flags: {}
+};
+
+const schools = {
+  stellar: {
+    name: '별빛 주술사',
+    desc: '강력한 공격 주문에 능하지만 체력이 약간 낮습니다.',
+    hp: 90, mp: 55, atk: 20,
+    spells: [
+      { name: '별빛 화살', cost: 10, dmg: 22, type: 'attack', desc: '빛의 화살을 발사한다' },
+      { name: '유성우', cost: 25, dmg: 38, type: 'attack', desc: '강력한 유성을 떨어뜨린다' }
+    ]
+  },
+  elemental: {
+    name: '원소 술사',
+    desc: '공격과 방어가 균형 잡혀 있습니다.',
+    hp: 105, mp: 50, atk: 17,
+    spells: [
+      { name: '화염구', cost: 12, dmg: 18, type: 'attack', desc: '불덩이를 날린다' },
+      { name: '얼음 방패', cost: 15, dmg: 0, type: 'shield', desc: '다음 공격의 피해를 절반으로 줄인다' }
+    ]
+  },
+  lunar: {
+    name: '달빛 치유사',
+    desc: 'MP가 많고 회복 주문을 사용할 수 있습니다.',
+    hp: 100, mp: 70, atk: 13,
+    spells: [
+      { name: '달빛 일격', cost: 10, dmg: 15, type: 'attack', desc: '달빛을 응축해 공격한다' },
+      { name: '치유의 빛', cost: 15, dmg: 0, type: 'heal', heal: 30, desc: 'HP를 30 회복한다' }
+    ]
+  }
+};
+
+// ===== 유틸 =====
+const $ = (id) => document.getElementById(id);
+const sceneEl = $('scene');
+const toastEl = $('toast');
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+function updateStats() {
+  if (!game.player.name) return;
+  $('stats').style.display = 'grid';
+  $('stats').querySelector('.stat-label').textContent = '🧙 ' + game.player.name;
+  $('stat-school').textContent = game.player.school || '—';
+  $('stat-hp').textContent = `${game.player.hp} / ${game.player.maxHp}`;
+  $('stat-mp').textContent = `${game.player.mp} / ${game.player.maxMp}`;
+  $('bar-hp').style.width = Math.max(0, (game.player.hp / game.player.maxHp) * 100) + '%';
+  $('bar-mp').style.width = Math.max(0, (game.player.mp / game.player.maxMp) * 100) + '%';
+}
+
+function renderScene(html) {
+  sceneEl.innerHTML = html;
+  updateStats();
+}
+
+// ===== 씬: 인트로 =====
+function sceneIntro() {
+  renderScene(`
+    <h2>✦ 입학의 밤</h2>
+    <p class="narration">은빛 보름달이 떠오른 밤. 당신은 마법사의 자질을 인정받아, 천 년 역사의 「은월 마법학교」 입학 허가를 받았다.</p>
+    <p>학교 정문 앞, 거대한 은빛 부엉이 한 마리가 당신을 기다리고 있다.</p>
+    <p class="dialogue"><strong>부엉이:</strong> "환영합니다. 당신의 이름을 알려주세요. 학교의 명부에 기록할 테니까요."</p>
+    <input type="text" id="name-input" placeholder="이름을 입력하세요" maxlength="12" />
+    <div class="choices">
+      <button class="choice" onclick="submitName()">이름을 알려준다</button>
+    </div>
+  `);
+  setTimeout(() => $('name-input')?.focus(), 100);
+}
+
+function submitName() {
+  const v = $('name-input').value.trim();
+  if (!v) { toast('이름을 입력해주세요'); return; }
+  game.player.name = v;
+  sceneSchoolSelect();
+}
+
+// ===== 씬: 학파 선택 =====
+function sceneSchoolSelect() {
+  let html = `
+    <h2>✦ 학파 결정의 의식</h2>
+    <p class="narration">대강당의 중앙에 선 ${game.player.name}. 천장에서 세 갈래의 빛이 내려와 당신을 비춘다.</p>
+    <p class="dialogue"><strong>교장 아르세니아:</strong> "당신의 마음이 끌리는 빛을 선택하세요. 그것이 당신의 학파가 됩니다."</p>
+    <div class="choices">
+  `;
+  for (const key in schools) {
+    const s = schools[key];
+    html += `<button class="choice" onclick="selectSchool('${key}')">
+      <strong>${s.name}</strong>
+      <span class="hint">HP ${s.hp} · MP ${s.mp} · ${s.desc}</span>
+    </button>`;
+  }
+  html += `</div>`;
+  renderScene(html);
+}
+
+function selectSchool(key) {
+  const s = schools[key];
+  game.player.schoolKey = key;
+  game.player.school = s.name;
+  game.player.hp = game.player.maxHp = s.hp;
+  game.player.mp = game.player.maxMp = s.mp;
+  game.player.atk = s.atk;
+  game.player.spells = JSON.parse(JSON.stringify(s.spells));
+  toast(`${s.name}이(가) 되었습니다!`);
+  sceneMission();
+}
+
+// ===== 씬: 임무 부여 =====
+function sceneMission() {
+  renderScene(`
+    <h2>✦ 사라진 별빛 수정</h2>
+    <p class="dialogue"><strong>교장 아르세니아:</strong> "${game.player.name}, 부디 들어주세요. 학교의 결계를 유지하던 「별빛 수정」이 사라졌습니다."</p>
+    <p>"누군가 그것을 금지된 숲 깊숙한 곳으로 가져갔어요. 결계가 무너지면 학교는 어둠에 잠깁니다. 신입생인 당신에게 부탁하는 것이 미안하지만, 당신의 자질이라면 해낼 수 있어요."</p>
+    <p class="narration">금지된 숲은 세 개의 시련이 도사리는 곳. 정령의 수수께끼, 늪의 독기, 그리고 그림자 늑대까지.</p>
+    <div class="choices">
+      <button class="choice" onclick="sceneRiddle()">금지된 숲으로 향한다 →</button>
+    </div>
+  `);
+}
+
+// ===== 챌린지 1: 수수께끼 =====
+const riddles = [
+  {
+    q: '낮에는 잠들고 밤에는 깨어나며, 누구도 만질 수 없으나 모두가 본다. 나는 무엇인가?',
+    options: ['해', '별', '구름', '바람'],
+    answer: 1
+  },
+  {
+    q: '먹을수록 늘어나고, 채워도 다시 비는 것. 마법사가 가장 두려워하는 것은?',
+    options: ['두려움', '시간', '망각', '욕심'],
+    answer: 2
+  },
+  {
+    q: '하나를 주면 둘이 되고, 둘을 주면 하나가 된다. 마법사들이 매일 다루는 것은?',
+    options: ['주문', '거울', '지식', '그림자'],
+    answer: 2
+  }
+];
+
+function sceneRiddle() {
+  const r = riddles[Math.floor(Math.random() * riddles.length)];
+  game.flags.currentRiddle = r;
+  let html = `
+    <h2>🌳 시련 1 · 숲의 문지기</h2>
+    <p class="narration">숲의 입구. 안개 속에서 푸른 정령이 나타나 길을 막는다.</p>
+    <p class="dialogue"><strong>숲의 정령:</strong> "지나가려면 나의 수수께끼에 답하라. 틀리면 그 대가를 치를 것이다."</p>
+    <p style="font-size:16px; padding:14px; background:rgba(0,0,0,0.3); border-radius:8px; border-left:3px solid var(--accent);">
+      "${r.q}"
+    </p>
+    <div class="choices">
+  `;
+  r.options.forEach((opt, i) => {
+    html += `<button class="choice" onclick="answerRiddle(${i})">${opt}</button>`;
+  });
+  html += `</div>`;
+  renderScene(html);
+}
+
+function answerRiddle(i) {
+  const r = game.flags.currentRiddle;
+  if (i === r.answer) {
+    game.player.score += 30;
+    toast('+30 점!');
+    renderScene(`
+      <h2>🌳 시련 1 · 통과</h2>
+      <p class="dialogue"><strong>숲의 정령:</strong> "훌륭하다. 너에게 지혜가 있구나."</p>
+      <p class="narration">정령이 사라지며 길이 열린다. 당신은 더 깊은 숲으로 들어간다.</p>
+      <div class="choices">
+        <button class="choice" onclick="scenePotion()">늪지대로 향한다 →</button>
+      </div>
+    `);
+  } else {
+    const dmg = 15;
+    game.player.hp = Math.max(1, game.player.hp - dmg);
+    toast(`-${dmg} HP! 정령의 저주`);
+    renderScene(`
+      <h2>🌳 시련 1 · 오답</h2>
+      <p class="dialogue"><strong>숲의 정령:</strong> "어리석구나. 정답은 「${r.options[r.answer]}」이다."</p>
+      <p class="narration">정령의 저주가 당신을 강타한다. HP -${dmg}.</p>
+      <p>정령은 미소를 지으며 사라진다. 다행히 길은 열렸다.</p>
+      <div class="choices">
+        <button class="choice" onclick="scenePotion()">늪지대로 향한다 →</button>
+      </div>
+    `);
+  }
+}
+
+// ===== 챌린지 2: 포션 조합 =====
+const correctRecipe = ['moon', 'root', 'star']; // 달이슬 → 은빛 뿌리 → 별가루
+const recipeNames = { moon: '🌙 달이슬', root: '🌿 은빛 뿌리', star: '✨ 별가루' };
+
+function scenePotion() {
+  game.flags.added = [];
+  renderScene(`
+    <h2>🌫️ 시련 2 · 정화 포션 만들기</h2>
+    <p class="narration">늪에서 짙은 독기가 피어오른다. 한 노파가 가마솥 옆에 앉아 있다.</p>
+    <p class="dialogue"><strong>늪의 노파:</strong> "독기를 헤치려면 정화 포션이 필요하지. 내 가마솥에 재료를 알맞은 순서로 넣어 보거라."</p>
+    <p style="font-size:13px; color:var(--muted);">힌트: "달이 가장 먼저 떠오르고, 그 빛이 땅을 적신 뒤, 별이 마지막으로 빛난다."</p>
+    ${renderPotionArea()}
+  `);
+}
+
+function renderPotionArea() {
+  const added = game.flags.added.map(k => recipeNames[k]).join(' → ') || '— 아직 비어 있음 —';
+  return `
+    <div class="potion-area">
+      <div class="cauldron">🍵</div>
+      <div class="added-ingredients">${added}</div>
+    </div>
+    <div class="choices">
+      <button class="choice" onclick="addIngredient('moon')">${recipeNames.moon} 을(를) 넣는다</button>
+      <button class="choice" onclick="addIngredient('root')">${recipeNames.root} 을(를) 넣는다</button>
+      <button class="choice" onclick="addIngredient('star')">${recipeNames.star} 을(를) 넣는다</button>
+      <button class="choice" onclick="resetPotion()" style="opacity:0.7">처음부터 다시 (시도 횟수 미사용)</button>
+    </div>
+  `;
+}
+
+function addIngredient(k) {
+  const step = game.flags.added.length;
+  if (correctRecipe[step] === k) {
+    game.flags.added.push(k);
+    if (game.flags.added.length === 3) {
+      game.player.score += 30;
+      toast('+30 점! 포션 완성');
+      renderScene(`
+        <h2>🌫️ 시련 2 · 정화 포션 완성</h2>
+        <p class="dialogue"><strong>늪의 노파:</strong> "오, 제대로 만들었구나. 이걸 마셔라. 독기에 잠식되지 않을 게다."</p>
+        <p class="narration">포션을 마시자 몸이 가벼워진다. HP +20.</p>
+        <div class="choices">
+          <button class="choice" onclick="sceneBattle()">숲 깊은 곳으로 들어간다 →</button>
+        </div>
+      `);
+      game.player.hp = Math.min(game.player.maxHp, game.player.hp + 20);
+      updateStats();
+    } else {
+      sceneEl.querySelector('.potion-area').outerHTML = renderPotionArea().match(/<div class="potion-area">[\s\S]*?<\/div>/)[0];
+      // 단순화: 전체 재렌더
+      renderScene(`
+        <h2>🌫️ 시련 2 · 정화 포션 만들기</h2>
+        <p class="narration">${recipeNames[k]} 을(를) 넣었다. 솥에서 은은한 빛이 번진다.</p>
+        ${renderPotionArea()}
+      `);
+    }
+  } else {
+    const dmg = 12;
+    game.player.hp = Math.max(1, game.player.hp - dmg);
+    toast(`잘못된 순서! -${dmg} HP`);
+    game.flags.added = [];
+    renderScene(`
+      <h2>🌫️ 시련 2 · 실패</h2>
+      <p class="narration">${recipeNames[k]} 을(를) 넣자 가마솥이 부글거리며 폭발한다. HP -${dmg}.</p>
+      <p class="dialogue"><strong>늪의 노파:</strong> "후후, 다시 해 보거라. 순서가 핵심이지."</p>
+      ${renderPotionArea()}
+    `);
+  }
+}
+
+function resetPotion() {
+  game.flags.added = [];
+  renderScene(`
+    <h2>🌫️ 시련 2 · 다시 시도</h2>
+    <p class="narration">가마솥을 비웠다. 다시 처음부터.</p>
+    ${renderPotionArea()}
+  `);
+}
+
+// ===== 챌린지 3: 턴제 전투 =====
+function sceneBattle() {
+  game.flags.battle = {
+    enemy: { name: '그림자 늑대', hp: 70, maxHp: 70, atk: 18 },
+    log: ['숲 깊은 곳, 거대한 그림자 늑대가 별빛 수정을 지키고 있다!'],
+    shield: false
+  };
+  renderBattle();
+}
+
+function renderBattle() {
+  const b = game.flags.battle;
+  const e = b.enemy;
+  let logHtml = b.log.slice(-8).map(l => {
+    let cls = 'system';
+    if (l.startsWith('▶')) cls = 'player';
+    else if (l.startsWith('◀')) cls = 'enemy';
+    else if (l.startsWith('+')) cls = 'heal';
+    return `<div class="log-entry ${cls}">${l}</div>`;
+  }).join('');
+
+  let spellsHtml = '';
+  game.player.spells.forEach((sp, i) => {
+    const disabled = game.player.mp < sp.cost ? 'disabled' : '';
+    spellsHtml += `<button class="choice" onclick="useSpell(${i})" ${disabled}>
+      ✦ ${sp.name} <span class="hint">MP ${sp.cost} · ${sp.desc}</span>
+    </button>`;
+  });
+
+  renderScene(`
+    <h2>⚔️ 시련 3 · 그림자 늑대</h2>
+    <div class="battle-status">
+      <div class="combatant">
+        <div class="combatant-name">🧙 ${game.player.name}</div>
+        <div class="combatant-hp">HP ${game.player.hp}/${game.player.maxHp} · MP ${game.player.mp}/${game.player.maxMp}</div>
+        <div class="bar"><div class="bar-fill hp" style="width:${(game.player.hp/game.player.maxHp)*100}%"></div></div>
+      </div>
+      <div class="combatant enemy">
+        <div class="combatant-name">🐺 ${e.name}</div>
+        <div class="combatant-hp">HP ${e.hp}/${e.maxHp}</div>
+        <div class="bar"><div class="bar-fill hp" style="width:${(e.hp/e.maxHp)*100}%"></div></div>
+      </div>
+    </div>
+    <div class="log">${logHtml}</div>
+    <div class="choices">
+      <button class="choice" onclick="basicAttack()">⚔️ 일반 공격 <span class="hint">지팡이로 타격 (피해 ${game.player.atk})</span></button>
+      ${spellsHtml}
+    </div>
+  `);
+}
+
+function useSpell(i) {
+  const sp = game.player.spells[i];
+  const b = game.flags.battle;
+  game.player.mp -= sp.cost;
+  if (sp.type === 'attack') {
+    const dmg = sp.dmg + Math.floor(Math.random() * 6);
+    b.enemy.hp = Math.max(0, b.enemy.hp - dmg);
+    b.log.push(`▶ ${sp.name}! 그림자 늑대에게 ${dmg}의 피해`);
+  } else if (sp.type === 'heal') {
+    const heal = sp.heal;
+    game.player.hp = Math.min(game.player.maxHp, game.player.hp + heal);
+    b.log.push(`+ ${sp.name}으로 HP ${heal} 회복`);
+  } else if (sp.type === 'shield') {
+    b.shield = true;
+    b.log.push(`▶ ${sp.name}! 다음 공격의 피해가 절반으로`);
+  }
+  endTurn();
+}
+
+function basicAttack() {
+  const b = game.flags.battle;
+  const dmg = game.player.atk + Math.floor(Math.random() * 4);
+  b.enemy.hp = Math.max(0, b.enemy.hp - dmg);
+  b.log.push(`▶ 지팡이 공격! ${dmg}의 피해`);
+  endTurn();
+}
+
+function endTurn() {
+  const b = game.flags.battle;
+  if (b.enemy.hp <= 0) { return battleWin(); }
+  // 적 턴
+  let dmg = b.enemy.atk + Math.floor(Math.random() * 5);
+  if (b.shield) { dmg = Math.floor(dmg / 2); b.shield = false; b.log.push(`◀ 늑대의 공격! 방패가 절반을 막아 ${dmg} 피해`); }
+  else { b.log.push(`◀ 늑대가 발톱으로 공격! ${dmg} 피해`); }
+  game.player.hp = Math.max(0, game.player.hp - dmg);
+  if (game.player.hp <= 0) { return battleLose(); }
+  // 자연 MP 회복
+  game.player.mp = Math.min(game.player.maxMp, game.player.mp + 3);
+  renderBattle();
+}
+
+function battleWin() {
+  game.player.score += 40;
+  game.player.crystals = 1;
+  toast('+40 점! 별빛 수정 회수!');
+  renderScene(`
+    <h2>⚔️ 시련 3 · 승리</h2>
+    <p class="narration">그림자 늑대가 빛으로 흩어진다. 그 자리에 「별빛 수정」이 떠올라 당신의 손에 들어온다.</p>
+    <p>✨ 수정에서 따뜻한 빛이 흘러나와 당신의 상처를 어루만진다. HP +25.</p>
+    <div class="choices">
+      <button class="choice" onclick="sceneEnding(true)">학교로 귀환한다 →</button>
+    </div>
+  `);
+  game.player.hp = Math.min(game.player.maxHp, game.player.hp + 25);
+  updateStats();
+}
+
+function battleLose() {
+  renderScene(`
+    <h2>⚔️ 시련 3 · 패배</h2>
+    <p class="narration">당신은 쓰러진다. 의식이 흐려지는 순간, 누군가의 손길이 당신을 일으킨다…</p>
+    <p class="dialogue"><strong>교장 아르세니아:</strong> "괜찮아요. 이번에는 제가 데려가지요. 다시 도전하세요."</p>
+    <div class="choices">
+      <button class="choice" onclick="sceneEnding(false)">결말을 본다 →</button>
+    </div>
+  `);
+}
+
+// ===== 엔딩 =====
+function sceneEnding(success) {
+  const final = game.player.score;
+  let rank = 'D';
+  let comment = '';
+  if (success) {
+    if (final >= 100) { rank = 'S'; comment = '완벽한 첫 임무! 당신은 학교의 전설이 될 것입니다.'; }
+    else if (final >= 70) { rank = 'A'; comment = '훌륭한 마법사. 교장이 매우 만족스러워합니다.'; }
+    else { rank = 'B'; comment = '무사히 임무를 완수했습니다.'; }
+  } else {
+    rank = 'F';
+    comment = '실패했지만, 마법사의 길은 한 번의 좌절로 끝나지 않습니다.';
+  }
+
+  renderScene(`
+    <h2>✦ 에필로그</h2>
+    ${success
+      ? `<p class="narration">새벽이 밝아온다. 별빛 수정이 학교 첨탑에 다시 자리 잡자, 결계가 강하게 빛난다.</p>
+         <p class="dialogue"><strong>교장 아르세니아:</strong> "${game.player.name}, 당신은 진정한 은월의 마법사입니다."</p>`
+      : `<p class="narration">당신은 의식을 되찾았다. 침대 옆에는 부엉이 한 마리. 다음 기회는 반드시 올 것이다.</p>`
+    }
+    <div class="ending-score">
+      <div style="color:var(--muted); font-size:12px; letter-spacing:0.1em;">최종 평가</div>
+      <div class="big">${rank}</div>
+      <div style="margin-top:8px;">점수 ${final}점</div>
+      <div style="color:var(--muted); font-size:13px; margin-top:8px;">${comment}</div>
+    </div>
+    <p style="text-align:center; color:var(--muted); font-size:13px;">— 「은월 마법학교 — 별빛 수정의 행방」 —</p>
+    <div class="choices">
+      <button class="choice" onclick="resetGame()" style="text-align:center;">🔄 다시 시작</button>
+    </div>
+  `);
+}
+
+function resetGame() {
+  game.player = {
+    name: '', school: '', schoolKey: '',
+    hp: 100, maxHp: 100, mp: 50, maxMp: 50, atk: 15,
+    spells: [], inventory: [], score: 0, crystals: 0
+  };
+  game.flags = {};
+  $('stats').style.display = 'none';
+  sceneIntro();
+}
+
+// ===== 시작 =====
+sceneIntro();
+</script>
+</body>
+</html>
